@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { useParams, Link, useLocation } from 'react-router-dom';
 import axios from '../api/axios';
 import LoadingButton from '../components/LoadingButton';
@@ -22,6 +22,7 @@ export default function WishlistDetail() {
     const [newItem, setNewItem] = useState({ name: '', price: '', url: '', note: '' });
 
     const [addingItem, setAddingItem] = useState(false);
+    const newItemNameRef = useRef(null);
     const [editingItem, setEditingItem] = useState(null);
     const [editData, setEditData] = useState({ name: '', price: '', url: '', note: '' });
     const [instructions, setInstructions] = useState('');
@@ -86,6 +87,11 @@ export default function WishlistDetail() {
             setTimeout(() => {
                 const id = location.hash.replace('#', '');
                 const element = document.getElementById(id);
+                if (id === 'add-item' && element) {
+                    element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    newItemNameRef.current?.focus({ preventScroll: true });
+                    return;
+                }
                 if (element) {
                     element.scrollIntoView({ behavior: 'smooth', block: 'center' });
                     // Add a temporary highlight class
@@ -526,13 +532,14 @@ export default function WishlistDetail() {
 
                 {/* Add Item Form */}
                 {isOwner && (
-                    <div className="p-8 bg-indigo-50/30 border-b border-indigo-100">
+                    <div id="add-item" className="p-8 bg-indigo-50/30 border-b border-indigo-100 scroll-mt-24">
                         <h3 className="text-sm font-bold uppercase tracking-wider text-indigo-900 mb-4 flex items-center gap-2">
                             <Plus size={16} /> Add New Item
                         </h3>
                         <form onSubmit={addItem} className="flex flex-col md:flex-row gap-4">
                             <div className="flex-1">
                                 <input
+                                    ref={newItemNameRef}
                                     type="text"
                                     placeholder="Item Name (e.g. Wireless Headphones)"
                                     value={newItem.name}

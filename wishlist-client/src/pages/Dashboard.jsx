@@ -199,11 +199,15 @@ export default function Dashboard() {
                             </div>
                         </div>
                     ) : myWishlist ? (
-                        <Link
-                            to={`/wishlists/${myWishlist.id}`}
-                            state={{ initialData: preloadedWishlist }}
-                            className="group block bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl p-8 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1 text-white"
-                        >
+                        <div className="group relative bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl p-8 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1 text-white">
+                            {/* Clicking anywhere on the card opens the list */}
+                            <Link
+                                to={`/wishlists/${myWishlist.id}`}
+                                state={{ initialData: preloadedWishlist }}
+                                aria-label="View my wishlist"
+                                className="absolute inset-0 rounded-2xl focus:outline-none focus-visible:ring-4 focus-visible:ring-white/60"
+                            />
+                            <div className="relative pointer-events-none">
                             <div className="flex items-start justify-between mb-6">
                                 <div className="bg-white/20 p-3 rounded-xl backdrop-blur-sm">
                                     {user.profilePictureUrl ? (
@@ -227,10 +231,20 @@ export default function Dashboard() {
                                 Manage your wishes and share with friends
                             </p>
 
-                            <div className="flex items-center font-bold text-lg group-hover:translate-x-2 transition-transform">
-                                View My List <ArrowRight size={20} className="ml-2" />
+                            <div className="flex flex-wrap items-center justify-between gap-4">
+                                <div className="flex items-center font-bold text-lg group-hover:translate-x-2 transition-transform">
+                                    View My List <ArrowRight size={20} className="ml-2" />
+                                </div>
+                                <Link
+                                    to={`/wishlists/${myWishlist.id}#add-item`}
+                                    state={{ initialData: preloadedWishlist }}
+                                    className="pointer-events-auto relative z-10 inline-flex items-center gap-2 bg-white text-indigo-700 font-semibold px-5 py-2.5 rounded-xl shadow-md hover:bg-indigo-50 hover:shadow-lg active:bg-indigo-100 transition-colors"
+                                >
+                                    <Plus size={18} /> Add Item
+                                </Link>
                             </div>
-                        </Link>
+                            </div>
+                        </div>
                     ) : (
                         <div className="bg-white rounded-2xl p-8 border-2 border-dashed border-slate-300 flex flex-col items-center justify-center text-center">
                             <div className="bg-slate-50 p-4 rounded-full mb-4">
