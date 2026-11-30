@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { X, Send, User, Shield } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import LoadingButton from './LoadingButton';
 
 export default function ConversationModal({ isOpen, onClose, conversation, onReply, isSending }) {
     const { user } = useAuth();
@@ -88,13 +89,16 @@ export default function ConversationModal({ isOpen, onClose, conversation, onRep
                             className="flex-1 rounded-xl border-slate-200 focus:border-indigo-500 focus:ring focus:ring-indigo-100 transition-all text-sm"
                             disabled={isSending}
                         />
-                        <button
+                        <LoadingButton
                             type="submit"
-                            disabled={isSending || !replyBody.trim()}
+                            loading={isSending}
+                            spinnerSize={18}
+                            disabled={!replyBody.trim()}
+                            aria-label="Send reply"
                             className="p-3 bg-indigo-600 text-white rounded-xl shadow-sm hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             <Send size={18} />
-                        </button>
+                        </LoadingButton>
                     </div>
                 </form>
             </div>

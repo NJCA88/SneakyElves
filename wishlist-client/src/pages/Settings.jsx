@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import axios from '../api/axios';
+import LoadingButton from '../components/LoadingButton';
 import { User, Lock, Save, AlertCircle, CheckCircle } from 'lucide-react';
 import { GoogleLogin } from '@react-oauth/google';
 
@@ -17,11 +18,13 @@ export default function Settings() {
         confirmPassword: '',
     });
     const [status, setStatus] = useState({ type: '', message: '' });
-    const [loading, setLoading] = useState(false);
+    // which action is in flight: 'profile' | 'password' | 'google' | null
+    const [saving, setSaving] = useState(null);
+    const loading = saving !== null;
 
     const handleProfileUpdate = async (e) => {
         e.preventDefault();
-        setLoading(true);
+        setSaving('profile');
         setStatus({ type: '', message: '' });
 
         try {
@@ -31,12 +34,12 @@ export default function Settings() {
         } catch (err) {
             setStatus({ type: 'error', message: err.response?.data?.error || 'Failed to update profile' });
         } finally {
-            setLoading(false);
+            setSaving(null);
         }
     };
 
     const handleGoogleLink = async (credentialResponse) => {
-        setLoading(true);
+        setSaving('google');
         setStatus({ type: '', message: '' });
         try {
             const res = await axios.post('/api/auth/google/link', {
@@ -49,7 +52,7 @@ export default function Settings() {
             console.error('Link error', err);
             setStatus({ type: 'error', message: err.response?.data?.error || 'Failed to link Google account' });
         } finally {
-            setLoading(false);
+            setSaving(null);
         }
     };
 
@@ -60,7 +63,7 @@ export default function Settings() {
             return;
         }
 
-        setLoading(true);
+        setSaving('password');
         setStatus({ type: '', message: '' });
 
         try {
@@ -73,7 +76,7 @@ export default function Settings() {
         } catch (err) {
             setStatus({ type: 'error', message: err.response?.data?.error || 'Failed to update password' });
         } finally {
-            setLoading(false);
+            setSaving(null);
         }
     };
 
@@ -129,14 +132,16 @@ export default function Settings() {
                             placeholder="https://example.com/avatar.jpg"
                         />
                     </div>
-                    <button
+                    <LoadingButton
                         type="submit"
+                        loading={saving === 'profile'}
+                        loadingText="Saving…"
                         disabled={loading}
                         className="flex items-center gap-2 bg-indigo-600 text-white px-6 py-2.5 rounded-xl hover:bg-indigo-700 transition-colors font-medium disabled:opacity-50"
                     >
                         <Save size={18} />
                         Save Changes
-                    </button>
+                    </LoadingButton>
                 </form>
             </div>
 
@@ -232,14 +237,16 @@ export default function Settings() {
                             />
                         </div>
                     </div>
-                    <button
+                    <LoadingButton
                         type="submit"
+                        loading={saving === 'password'}
+                        loadingText="Updating…"
                         disabled={loading}
                         className="flex items-center gap-2 bg-slate-900 text-white px-6 py-2.5 rounded-xl hover:bg-slate-800 transition-colors font-medium disabled:opacity-50"
                     >
                         <Save size={18} />
                         Update Password
-                    </button>
+                    </LoadingButton>
                 </form>
             </div>
         </div>

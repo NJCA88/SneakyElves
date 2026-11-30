@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import axios from '../api/axios';
+import LoadingButton from './LoadingButton';
 import { X, Trash2, Shield, ShieldCheck } from 'lucide-react';
 
 export default function GroupMembersModal({ group, allUsers, currentUser, onClose, onUpdate }) {
@@ -144,13 +145,13 @@ export default function GroupMembersModal({ group, allUsers, currentUser, onClos
                                             <span className={`text-xs px-2 py-1 rounded-full font-medium ${m.role === 'ADMIN' ? 'bg-amber-100 text-amber-700' : 'bg-slate-200 text-slate-600'}`}>
                                                 {m.role}
                                             </span>
-                                            <button
+                                            <LoadingButton
                                                 onClick={() => handleRemoveMember(m.user.id)}
                                                 className="text-slate-400 hover:text-red-600 transition-colors p-1"
                                                 title="Remove from group"
                                             >
                                                 <Trash2 size={16} />
-                                            </button>
+                                            </LoadingButton>
                                         </div>
                                     </div>
                                 ))}
@@ -175,13 +176,15 @@ export default function GroupMembersModal({ group, allUsers, currentUser, onClos
                                     <option key={u.id} value={u.id}>{u.name} ({u.email})</option>
                                 ))}
                             </select>
-                            <button
+                            <LoadingButton
+                                loading={addingUser}
+                                loadingText="Adding…"
                                 onClick={handleAddMember}
                                 disabled={!selectedUserId || addingUser}
                                 className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                             >
-                                {addingUser ? 'Adding...' : 'Add'}
-                            </button>
+                                Add
+                            </LoadingButton>
                         </div>
                     </div>
                 </div>
@@ -228,12 +231,13 @@ export default function GroupMembersModal({ group, allUsers, currentUser, onClos
                                 >
                                     Cancel
                                 </button>
-                                <button
+                                <LoadingButton
+                                    loadingText="Deleting…"
                                     onClick={handleDeleteGroup}
                                     className="flex-1 py-2 bg-red-600 text-white font-medium hover:bg-red-700 rounded-lg transition-colors shadow-sm"
                                 >
                                     Delete
-                                </button>
+                                </LoadingButton>
                             </div>
                         </div>
                     </div>

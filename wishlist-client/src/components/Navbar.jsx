@@ -4,6 +4,7 @@ import { Gift, LogOut, User, LogIn, LayoutDashboard, Settings, UserPlus, Bell, C
 import { useState, useRef, useEffect } from 'react';
 import { useNotifications } from '../context/NotificationContext';
 import ImpersonationBanner from './ImpersonationBanner';
+import LoadingButton from './LoadingButton';
 
 export default function Navbar() {
     const { user, logout } = useAuth();
@@ -168,9 +169,9 @@ function NotificationBell() {
                     <div className="px-4 py-2 border-b border-slate-50 flex justify-between items-center">
                         <h3 className="font-semibold text-slate-900">Notifications</h3>
                         {unreadCount > 0 && (
-                            <button onClick={markAllAsRead} className="text-xs font-medium text-indigo-600 hover:text-indigo-700">
+                            <LoadingButton onClick={markAllAsRead} loadingText="Marking…" spinnerSize={12} className="text-xs font-medium text-indigo-600 hover:text-indigo-700">
                                 Mark all read
-                            </button>
+                            </LoadingButton>
                         )}
                     </div>
 
@@ -197,12 +198,13 @@ function NotificationBell() {
                                                 </p>
                                             </div>
                                             {!notification.read && (
-                                                <button
+                                                <LoadingButton
+                                                    aria-label="Mark as read"
                                                     onClick={() => markAsRead(notification.id)}
                                                     className="text-slate-400 hover:text-indigo-600 self-start"
                                                 >
                                                     <Check size={16} />
-                                                </button>
+                                                </LoadingButton>
                                             )}
                                         </div>
                                     </div>

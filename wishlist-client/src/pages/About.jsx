@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkBreaks from 'remark-breaks';
 import axios from '../api/axios';
+import LoadingButton from '../components/LoadingButton';
 import { useAuth } from '../context/AuthContext';
 import { Edit2, Save, X } from 'lucide-react';
 
@@ -56,13 +57,14 @@ export default function About() {
                                     <X size={18} />
                                     Cancel
                                 </button>
-                                <button
+                                <LoadingButton
+                                    loadingText="Saving…"
                                     onClick={handleSave}
                                     className="flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 font-medium transition-colors"
                                 >
                                     <Save size={18} />
                                     Save
-                                </button>
+                                </LoadingButton>
                             </>
                         ) : (
                             <button

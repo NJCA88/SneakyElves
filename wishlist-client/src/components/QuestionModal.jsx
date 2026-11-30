@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { X, Send, MessageCircle } from 'lucide-react';
+import LoadingButton from './LoadingButton';
 
 export default function QuestionModal({ isOpen, onClose, onSubmit, items = [], isSubmitting }) {
     const [body, setBody] = useState('');
@@ -74,17 +75,15 @@ export default function QuestionModal({ isOpen, onClose, onSubmit, items = [], i
                         >
                             Cancel
                         </button>
-                        <button
+                        <LoadingButton
                             type="submit"
-                            disabled={isSubmitting || !body.trim()}
+                            loading={isSubmitting}
+                            loadingText="Sending…"
+                            disabled={!body.trim()}
                             className="px-6 py-2 bg-indigo-600 text-white font-bold rounded-xl shadow-sm hover:bg-indigo-700 focus:ring focus:ring-indigo-200 transition-all flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
-                            {isSubmitting ? 'Sending...' : (
-                                <>
-                                    Send Anonymously <Send size={16} />
-                                </>
-                            )}
-                        </button>
+                            Send Anonymously <Send size={16} />
+                        </LoadingButton>
                     </div>
                 </form>
             </div>

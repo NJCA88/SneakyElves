@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from '../api/axios';
-import { LayoutDashboard, Trash2, Edit2, User, Gift, X, Check, Snowflake, FileText, LogIn } from 'lucide-react';
+import { LayoutDashboard, Trash2, Edit2, User, Gift, X, Check, Snowflake, FileText, LogIn, Loader2 } from 'lucide-react';
 import { ReceiversView, GiversView } from '../components/AssignmentViews';
 
 import { useAuth } from '../context/AuthContext';
+import LoadingButton from '../components/LoadingButton';
 import GroupManagementModal from '../components/GroupManagementModal';
 import GroupMembersModal from '../components/GroupMembersModal';
 import ErrorBoundary from '../components/ErrorBoundary';
@@ -28,6 +29,7 @@ export default function AdminDashboard() {
     const [loading, setLoading] = useState(true);
     const [deleteConfirmation, setDeleteConfirmation] = useState(null);
     const [deleting, setDeleting] = useState(false);
+    const [togglingRoleId, setTogglingRoleId] = useState(null);
     const [deleteError, setDeleteError] = useState('');
     const [toast, setToast] = useState(null);
     const toastTimer = useRef(null);
@@ -145,15 +147,18 @@ export default function AdminDashboard() {
     const startEditWishlist = (list) => { setEditingWishlist(list.id); setEditTitle(list.title); };
     const cancelEdit = () => { setEditingWishlist(null); setEditTitle(''); };
     const saveWishlist = async (id) => {
-        try { await axios.put(`/api/wishlists/${id}`, { title: editTitle }); setEditingWishlist(null); fetchData(); }
+        try { await axios.put(`/api/wishlists/${id}`, { title: editTitle }); setEditingWishlist(null); await fetchData(); }
         catch { alert('Failed to update'); }
     };
     const handleToggleSystemRole = async (userId, currentStatus) => {
+        if (togglingRoleId) return;
+        setTogglingRoleId(userId);
         try {
             await axios.put(`/api/admin/users/${userId}/system-role`, { isAdmin: !currentStatus });
-            setUsers(users.map(u => u.id === userId ? { ...u, isAdmin: !currentStatus } : u));
+            setUsers(prev => prev.map(u => u.id === userId ? { ...u, isAdmin: !currentStatus } : u));
         }
         catch { alert('Failed update role'); }
+        finally { setTogglingRoleId(null); }
     };
     const handleUserSelection = (userId) => {
         setSelectedUsers(prev => prev.includes(userId) ? prev.filter(id => id !== userId) : [...prev, userId]);
@@ -167,7 +172,7 @@ export default function AdminDashboard() {
         } catch { alert('Failed'); } finally { setCreatingAssignments(false); }
     };
     const confirmResetSecretSanta = async () => {
-        try { await axios.delete('/api/secret-santa/reset'); setShowResetConfirm(false); fetchData(); alert('Reset!'); }
+        try { await axios.delete('/api/secret-santa/reset'); setShowResetConfirm(false); await fetchData(); alert('Reset!'); }
         catch { alert('Failed reset'); }
     };
     const handlePasswordReset = async () => {
@@ -217,9 +222,9 @@ export default function AdminDashboard() {
                         {deleteError && <p className="mb-4 text-sm text-red-600">{deleteError}</p>}
                         <div className="flex justify-end gap-2">
                             <button onClick={closeDeleteConfirmation} disabled={deleting} className="px-4 py-2 rounded-lg text-slate-700 hover:bg-slate-100 active:bg-slate-200 transition-colors disabled:opacity-50">Cancel</button>
-                            <button onClick={handleConfirmDelete} disabled={deleting} className="px-4 py-2 rounded-lg bg-red-600 text-white font-medium hover:bg-red-700 active:bg-red-800 shadow-sm hover:shadow transition-colors disabled:opacity-60 disabled:cursor-wait">
-                                {deleting ? 'Deleting…' : 'Delete'}
-                            </button>
+                            <LoadingButton onClick={handleConfirmDelete} loading={deleting} loadingText="Deleting…" className="px-4 py-2 rounded-lg bg-red-600 text-white font-medium hover:bg-red-700 active:bg-red-800 shadow-sm hover:shadow transition-colors disabled:opacity-60">
+                                Delete
+                            </LoadingButton>
                         </div>
                     </div>
                 </div>
@@ -243,9 +248,9 @@ export default function AdminDashboard() {
                         {loginAsError && <p className="mb-4 text-sm text-red-600">{loginAsError}</p>}
                         <div className="flex justify-end gap-2">
                             <button onClick={() => { setLoginAsTarget(null); setLoginAsError(''); }} className="px-4 py-2 hover:bg-slate-100 rounded">Cancel</button>
-                            <button onClick={handleConfirmLoginAs} disabled={loggingInAs} className="px-4 py-2 bg-yellow-400 text-yellow-950 font-medium rounded hover:bg-yellow-300 disabled:opacity-50">
-                                {loggingInAs ? 'Logging in…' : `Log in as ${loginAsTarget.name}`}
-                            </button>
+                            <LoadingButton onClick={handleConfirmLoginAs} loading={loggingInAs} loadingText="Logging in…" className="px-4 py-2 bg-yellow-400 text-yellow-950 font-medium rounded hover:bg-yellow-300 disabled:opacity-70">
+                                {`Log in as ${loginAsTarget.name}`}
+                            </LoadingButton>
                         </div>
                     </div>
                 </div>
@@ -293,12 +298,24 @@ export default function AdminDashboard() {
                     </div>
                 </div>
             )}
+            {showResetConfirm && (
+                <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={() => setShowResetConfirm(false)}>
+                    <div role="dialog" aria-modal="true" className="bg-white p-6 rounded-xl shadow-xl max-w-sm w-full" onClick={e => e.stopPropagation()}>
+                        <h3 className="font-bold mb-2">Reset Secret Santa?</h3>
+                        <p className="mb-4 text-slate-600">This deletes all of this year's Secret Santa and elf assignments. This can't be undone.</p>
+                        <div className="flex justify-end gap-2">
+                            <button onClick={() => setShowResetConfirm(false)} className="px-4 py-2 rounded-lg text-slate-700 hover:bg-slate-100">Cancel</button>
+                            <LoadingButton onClick={confirmResetSecretSanta} loadingText="Resetting…" className="px-4 py-2 rounded-lg bg-red-600 text-white font-medium hover:bg-red-700 disabled:opacity-70">Reset</LoadingButton>
+                        </div>
+                    </div>
+                </div>
+            )}
             {showPasswordConfirm && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
                     <div className="bg-white p-6 rounded-xl w-96">
                         <p className="mb-4">Are you sure?</p>
                         <div className="flex gap-2">
-                            <button onClick={handlePasswordReset} className="flex-1 bg-red-600 text-white p-2 rounded">Yes</button>
+                            <LoadingButton onClick={handlePasswordReset} loadingText="Saving…" className="flex-1 bg-red-600 text-white p-2 rounded hover:bg-red-700 disabled:opacity-70">Yes</LoadingButton>
                             <button onClick={() => setShowPasswordConfirm(false)} className="flex-1 bg-slate-200 p-2 rounded">No</button>
                         </div>
                     </div>
@@ -347,16 +364,17 @@ export default function AdminDashboard() {
                                 placeholder="New Group Name"
                                 className="flex-1 border border-slate-300 rounded-lg px-4 py-2"
                             />
-                            <button
+                            <LoadingButton
                                 onClick={async () => {
                                     if (!newGroupName.trim()) return;
-                                    try { await axios.post('/api/admin/groups', { name: newGroupName, creatorId: user.id }); setNewGroupName(''); fetchData(); }
+                                    try { await axios.post('/api/admin/groups', { name: newGroupName, creatorId: user.id }); setNewGroupName(''); await fetchData(); }
                                     catch { alert('Failed to create'); }
                                 }}
-                                className="bg-indigo-600 text-white px-6 py-2 rounded-lg font-medium"
+                                loadingText="Creating…"
+                                className="bg-indigo-600 text-white px-6 py-2 rounded-lg font-medium hover:bg-indigo-700 disabled:opacity-70"
                             >
                                 Create
-                            </button>
+                            </LoadingButton>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                             {groups.map(group => (
@@ -389,7 +407,10 @@ export default function AdminDashboard() {
                                             <div className="text-xs text-slate-500">{u.email}</div>
                                         </td>
                                         <td className="px-6 py-4">
-                                            <input type="checkbox" checked={u.isAdmin || false} onChange={() => handleToggleSystemRole(u.id, u.isAdmin)} disabled={u.id === user.id} />
+                                            <span className="inline-flex items-center gap-2">
+                                                <input type="checkbox" checked={u.isAdmin || false} onChange={() => handleToggleSystemRole(u.id, u.isAdmin)} disabled={u.id === user.id || togglingRoleId === u.id} aria-busy={togglingRoleId === u.id || undefined} />
+                                                {togglingRoleId === u.id && <Loader2 size={14} className="animate-spin text-slate-400" aria-label="Saving" />}
+                                            </span>
                                         </td>
                                         <td className="px-6 py-4 flex gap-2">
                                             {u.id !== user.id && (
@@ -426,7 +447,7 @@ export default function AdminDashboard() {
                                     <td className="px-6 py-4">{list.user?.name}</td>
                                     <td className="px-6 py-4 flex gap-2">
                                         {editingWishlist === list.id
-                                            ? <><button onClick={() => saveWishlist(list.id)} title="Save" aria-label="Save" className="p-1.5 rounded-md transition-colors text-emerald-600 hover:bg-emerald-50"><Check size={16} /></button><button onClick={cancelEdit} title="Cancel" aria-label="Cancel" className="p-1.5 rounded-md transition-colors text-slate-500 hover:bg-slate-100"><X size={16} /></button></>
+                                            ? <><LoadingButton onClick={() => saveWishlist(list.id)} title="Save" aria-label="Save" className="p-1.5 rounded-md transition-colors text-emerald-600 hover:bg-emerald-50"><Check size={16} /></LoadingButton><button onClick={cancelEdit} title="Cancel" aria-label="Cancel" className="p-1.5 rounded-md transition-colors text-slate-500 hover:bg-slate-100"><X size={16} /></button></>
                                             : <><button onClick={() => startEditWishlist(list)} title="Rename" aria-label="Rename" className="p-1.5 rounded-md transition-colors text-indigo-600 hover:bg-indigo-50 hover:text-indigo-700"><Edit2 size={16} /></button><button onClick={() => confirmDeleteWishlist(list)} title={`Delete ${list.title}`} aria-label={`Delete ${list.title}`} className="p-1.5 rounded-md transition-colors text-red-600 hover:bg-red-50 hover:text-red-700"><Trash2 size={16} /></button></>
                                         }
                                     </td>
@@ -442,7 +463,7 @@ export default function AdminDashboard() {
                     <h2 className="text-xl font-bold mb-4">Secret Santa</h2>
                     <div className="flex gap-4 mb-4 items-center">
                         <input type="number" value={numberOfElves} onChange={e => setNumberOfElves(e.target.value)} className="border rounded w-20 p-2" placeholder="Elves" />
-                        <button onClick={createSecretSantaAssignments} disabled={creatingAssignments} className="bg-red-600 text-white px-4 py-2 rounded">Auto Assign</button>
+                        <LoadingButton onClick={createSecretSantaAssignments} loading={creatingAssignments} loadingText="Assigning…" className="bg-red-600 text-white px-4 py-2 rounded hover:bg-red-700 disabled:opacity-70">Auto Assign</LoadingButton>
                         <button onClick={() => setShowResetConfirm(true)} className="bg-slate-600 text-white px-4 py-2 rounded">Reset All</button>
                     </div>
                     <div className="grid grid-cols-3 gap-2 mb-4">
@@ -578,7 +599,9 @@ export default function AdminDashboard() {
                                 >
                                     Cancel
                                 </button>
-                                <button
+                                <LoadingButton
+                                    loading={creatingAssignments}
+                                    loadingText="Saving…"
                                     onClick={async () => {
                                         // Validation
                                         const assignments = [];
@@ -640,7 +663,7 @@ export default function AdminDashboard() {
                                     className="bg-indigo-600 text-white px-6 py-2 rounded-lg hover:bg-indigo-700 transition-colors font-medium"
                                 >
                                     Save Assignments
-                                </button>
+                                </LoadingButton>
                             </div>
                         </div>
                     </div>

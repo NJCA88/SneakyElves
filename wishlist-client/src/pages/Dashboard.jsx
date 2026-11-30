@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import axios from '../api/axios';
+import LoadingButton from '../components/LoadingButton';
 import { useAuth } from '../context/AuthContext';
 import { Plus, Gift, ArrowRight, Snowflake, Activity } from 'lucide-react';
 import NewsFeed from '../components/NewsFeed';
@@ -106,7 +107,7 @@ export default function Dashboard() {
         setCreating(true);
         try {
             await axios.post('/api/wishlists', { userId: user.id });
-            fetchDashboardData();
+            await fetchDashboardData();
         } catch (err) {
             console.error(err);
             alert('Failed to create wishlist');
@@ -224,20 +225,16 @@ export default function Dashboard() {
                             <p className="text-slate-500 mb-6 max-w-md">
                                 Create your personal wishlist to start adding items you love.
                             </p>
-                            <button
+                            <LoadingButton
                                 onClick={createMyWishlist}
-                                disabled={creating}
-                                className="bg-indigo-600 text-white px-6 py-3 rounded-xl hover:bg-indigo-700 font-medium transition-colors shadow-md hover:shadow-lg disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                                loading={creating}
+                                loadingText="Creating…"
+                                spinnerSize={20}
+                                className="bg-indigo-600 text-white px-6 py-3 rounded-xl hover:bg-indigo-700 font-medium transition-colors shadow-md hover:shadow-lg disabled:opacity-70 flex items-center gap-2"
                             >
-                                {creating ? (
-                                    <>Creating...</>
-                                ) : (
-                                    <>
-                                        <Plus size={20} />
-                                        Create My Wishlist
-                                    </>
-                                )}
-                            </button>
+                                <Plus size={20} />
+                                Create My Wishlist
+                            </LoadingButton>
                         </div>
                     )}
                 </div>

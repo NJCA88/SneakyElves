@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import axios from '../api/axios';
+import LoadingButton from './LoadingButton';
 import { X, Trash2, Shield, ShieldCheck } from 'lucide-react';
 
 export default function GroupManagementModal({ user, allGroups, onClose, onUpdate }) {
@@ -78,13 +79,13 @@ export default function GroupManagementModal({ user, allGroups, onClose, onUpdat
                                         <span className="font-semibold text-slate-700">{m.group.name}</span>
                                         <div className="flex items-center gap-3">
 
-                                            <button
+                                            <LoadingButton
                                                 onClick={() => handleRemoveGroup(m.group.id)}
                                                 className="text-slate-400 hover:text-red-600 transition-colors p-1"
                                                 title="Remove from group"
                                             >
                                                 <Trash2 size={16} />
-                                            </button>
+                                            </LoadingButton>
                                         </div>
                                     </div>
                                 ))}
@@ -108,13 +109,15 @@ export default function GroupManagementModal({ user, allGroups, onClose, onUpdat
                                     <option key={g.id} value={g.id}>{g.name}</option>
                                 ))}
                             </select>
-                            <button
+                            <LoadingButton
+                                loading={addingGroup}
+                                loadingText="Adding…"
                                 onClick={handleAddGroup}
                                 disabled={!selectedGroupId || addingGroup}
                                 className="bg-indigo-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                             >
-                                {addingGroup ? 'Adding...' : 'Add'}
-                            </button>
+                                Add
+                            </LoadingButton>
                         </div>
                     </div>
                 </div>

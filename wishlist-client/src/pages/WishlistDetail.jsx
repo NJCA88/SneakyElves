@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, Link, useLocation } from 'react-router-dom';
 import axios from '../api/axios';
+import LoadingButton from '../components/LoadingButton';
 import { useAuth } from '../context/AuthContext';
 import { addAffiliateTag } from '../utils/affiliate';
 
@@ -17,6 +18,8 @@ export default function WishlistDetail() {
     const { user, loading: authLoading } = useAuth(); // Assume useAuth provides 'loading'
 
     const [newItem, setNewItem] = useState({ name: '', price: '', url: '', note: '' });
+
+    const [addingItem, setAddingItem] = useState(false);
     const [editingItem, setEditingItem] = useState(null);
     const [editData, setEditData] = useState({ name: '', price: '', url: '', note: '' });
     const [instructions, setInstructions] = useState('');
@@ -53,7 +56,7 @@ export default function WishlistDetail() {
             return;
         }
 
-        axios.get(`/api/wishlists/${id}`, {
+        return axios.get(`/api/wishlists/${id}`, {
             params: {
                 viewerId: user?.id,
                 shareToken: tokenFromUrl
@@ -97,7 +100,7 @@ export default function WishlistDetail() {
                 purchased: !currentStatus,
                 purchasedBy: user?.id
             });
-            fetchWishlist();
+            await fetchWishlist();
         } catch (err) {
             console.error(err);
         }
@@ -105,12 +108,17 @@ export default function WishlistDetail() {
 
     const addItem = async (e) => {
         e.preventDefault();
+        if (addingItem) return;
+        setAddingItem(true);
         try {
             await axios.post('/api/items', { ...newItem, wishlistId: id });
             setNewItem({ name: '', price: '', url: '', note: '' });
-            fetchWishlist();
+            await fetchWishlist();
         } catch (err) {
             console.error(err);
+            alert('Failed to add item');
+        } finally {
+            setAddingItem(false);
         }
     };
 
@@ -118,7 +126,7 @@ export default function WishlistDetail() {
         if (!window.confirm('Are you sure you want to delete this item?')) return;
         try {
             await axios.delete(`/api/items/${itemId}`);
-            fetchWishlist();
+            await fetchWishlist();
         } catch (err) {
             console.error(err);
             alert('Failed to delete item');
@@ -140,7 +148,7 @@ export default function WishlistDetail() {
             await axios.put(`/api/items/${itemId}`, editData);
             setEditingItem(null);
             setEditData({ name: '', price: '', url: '', note: '' });
-            fetchWishlist();
+            await fetchWishlist();
         } catch (err) {
             console.error(err);
             alert('Failed to update item');
@@ -154,7 +162,7 @@ export default function WishlistDetail() {
                 generalInstructions: instructions
             });
             setIsEditingInstructions(false);
-            fetchWishlist();
+            await fetchWishlist();
         } catch (err) {
             console.error(err);
             alert('Failed to update instructions');
@@ -463,12 +471,13 @@ export default function WishlistDetail() {
                                     className="w-full border border-slate-300 rounded-xl px-4 py-3 focus:outline-none focus:ring-2 focus:ring-indigo-500 min-h-[100px]"
                                 />
                                 <div className="flex gap-2">
-                                    <button
+                                    <LoadingButton
                                         onClick={saveInstructions}
-                                        className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 text-sm font-medium"
+                                        loadingText="Saving…"
+                                        className="bg-indigo-600 text-white px-4 py-2 rounded-lg hover:bg-indigo-700 text-sm font-medium disabled:opacity-70"
                                     >
                                         Save Instructions
-                                    </button>
+                                    </LoadingButton>
                                     <button
                                         onClick={() => {
                                             setIsEditingInstructions(false);
@@ -532,9 +541,9 @@ export default function WishlistDetail() {
                                     className="w-full border border-slate-300 rounded-xl px-4 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent"
                                 />
                             </div>
-                            <button type="submit" className="bg-indigo-600 text-white px-6 py-2.5 rounded-xl hover:bg-indigo-700 font-medium transition-colors shadow-sm">
+                            <LoadingButton type="submit" loading={addingItem} loadingText="Adding…" className="bg-indigo-600 text-white px-6 py-2.5 rounded-xl hover:bg-indigo-700 font-medium transition-colors shadow-sm whitespace-nowrap disabled:opacity-70">
                                 Add Item
-                            </button>
+                            </LoadingButton>
                         </form>
                     </div>
                 )}
@@ -657,12 +666,13 @@ export default function WishlistDetail() {
                                                                             <>
                                                                                 {isEditingThis ? (
                                                                                     <div className="flex gap-2">
-                                                                                        <button
+                                                                                        <LoadingButton
                                                                                             onClick={() => saveItem(item.id)}
-                                                                                            className="flex-1 sm:flex-none bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors flex items-center justify-center gap-2 text-sm font-medium"
+                                                                                            loadingText="Saving…"
+                                                                                            className="flex-1 sm:flex-none bg-green-600 text-white px-4 py-2 rounded-lg hover:bg-green-700 transition-colors flex items-center justify-center gap-2 text-sm font-medium disabled:opacity-70"
                                                                                         >
                                                                                             <Check size={16} /> Save
-                                                                                        </button>
+                                                                                        </LoadingButton>
                                                                                         <button
                                                                                             onClick={cancelEditItem}
                                                                                             className="flex-1 sm:flex-none bg-slate-200 text-slate-700 px-4 py-2 rounded-lg hover:bg-slate-300 transition-colors flex items-center justify-center gap-2 text-sm font-medium"
@@ -679,13 +689,15 @@ export default function WishlistDetail() {
                                                                                         >
                                                                                             <Edit2 size={18} />
                                                                                         </button>
-                                                                                        <button
+                                                                                        <LoadingButton
                                                                                             onClick={() => deleteItem(item.id)}
+                                                                                            spinnerSize={18}
                                                                                             className="text-red-600 hover:text-red-800 transition-colors p-2"
                                                                                             title="Delete item"
+                                                                                            aria-label="Delete item"
                                                                                         >
                                                                                             <Trash2 size={18} />
-                                                                                        </button>
+                                                                                        </LoadingButton>
                                                                                         {item.purchased && (
                                                                                             <span className="ml-auto px-3 py-1 bg-green-100 text-green-800 text-xs font-bold uppercase tracking-wider rounded-full">
                                                                                                 Purchased
@@ -697,8 +709,9 @@ export default function WishlistDetail() {
                                                                         )}
                                                                         {!isOwner && (
                                                                             user ? (
-                                                                                <button
+                                                                                <LoadingButton
                                                                                     onClick={() => togglePurchased(item.id, item.purchased)}
+                                                                                    loadingText={item.purchased ? 'Updating…' : 'Marking…'}
                                                                                     className={`
                                                                                         w-full sm:w-auto px-5 py-2.5 rounded-xl text-sm font-medium transition-all duration-200 flex items-center justify-center gap-2
                                                                                         ${item.purchased
@@ -715,7 +728,7 @@ export default function WishlistDetail() {
                                                                                             Mark as Purchased
                                                                                         </>
                                                                                     )}
-                                                                                </button>
+                                                                                </LoadingButton>
                                                                             ) : (
                                                                                 <div className="relative group">
                                                                                     <div className="absolute inset-0 bg-white/10 backdrop-blur-[2px] z-10 rounded-xl" />
@@ -921,13 +934,15 @@ function ShareModalContent({ wishlistId, userId, existingShareToken, onInitialSh
             )}
 
             {!generatedUrl ? (
-                <button
+                <LoadingButton
                     onClick={handleCreateLink}
+                    loading={loading}
+                    loadingText="Generating…"
                     disabled={mode === 'invite' && selectedGroups.length === 0}
                     className="w-full py-3 bg-indigo-600 text-white font-bold rounded-xl hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all shadow-sm shadow-indigo-200"
                 >
-                    {loading ? 'Generating...' : (mode === 'simple' ? 'Create Public Link' : 'Create Invite Link')}
-                </button>
+                    {mode === 'simple' ? 'Create Public Link' : 'Create Invite Link'}
+                </LoadingButton>
             ) : (
                 <div className="animate-in fade-in slide-in-from-bottom-2 duration-300">
                     <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 mb-4">

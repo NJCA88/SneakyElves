@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from '../api/axios';
+import LoadingButton from './LoadingButton';
 import { Save } from 'lucide-react';
 
 export default function TextUpdates() {
@@ -43,13 +44,14 @@ export default function TextUpdates() {
             <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                 <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
                     <h2 className="text-xl font-bold text-slate-900">Landing Page Content</h2>
-                    <button
+                    <LoadingButton
+                        loadingText="Saving…"
                         onClick={() => handleSave('landing', landingContent)}
                         className="flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 font-medium transition-colors"
                     >
                         <Save size={18} />
                         Save Landing Page
-                    </button>
+                    </LoadingButton>
                 </div>
                 <div className="p-6">
                     <textarea
@@ -64,13 +66,14 @@ export default function TextUpdates() {
             <div className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
                 <div className="px-6 py-4 border-b border-slate-200 bg-slate-50 flex justify-between items-center">
                     <h2 className="text-xl font-bold text-slate-900">About Page Content</h2>
-                    <button
+                    <LoadingButton
+                        loadingText="Saving…"
                         onClick={() => handleSave('about', aboutContent)}
                         className="flex items-center gap-2 px-4 py-2 rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 font-medium transition-colors"
                     >
                         <Save size={18} />
                         Save About Page
-                    </button>
+                    </LoadingButton>
                 </div>
                 <div className="p-6">
                     <textarea
