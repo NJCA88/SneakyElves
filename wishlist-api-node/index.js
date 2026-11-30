@@ -869,7 +869,7 @@ app.post('/api/items', async (req, res) => {
         // Feed Trigger: ITEM_ADDED
         const wishlist = await prisma.wishlist.findUnique({ where: { id: parseInt(wishlistId) } });
         if (wishlist) {
-            FeedService.broadcastToSharedGroups(
+            await FeedService.broadcastToSharedGroups(
                 wishlist.userId,
                 'ITEM_ADDED',
                 { itemName: item.name, wishlistId: wishlist.id },
@@ -902,7 +902,7 @@ app.patch('/api/items/:id/purchase', async (req, res) => {
             });
 
             if (fullItem) {
-                FeedService.broadcastToSharedGroups(
+                await FeedService.broadcastToSharedGroups(
                     purchasedBy,
                     'PURCHASED',
                     {
@@ -917,7 +917,7 @@ app.patch('/api/items/:id/purchase', async (req, res) => {
         }
     } else {
         // Unpurchased -> Revoke feed item
-        FeedService.revokeFeedItems('PURCHASED', item.id);
+        await FeedService.revokeFeedItems('PURCHASED', item.id);
     }
 
     res.json(item);
@@ -1256,7 +1256,7 @@ app.put('/api/items/:id', async (req, res) => {
 
         // Feed Trigger: ITEM_UPDATED
         if (item && item.wishlist) {
-            FeedService.broadcastToSharedGroups(
+            await FeedService.broadcastToSharedGroups(
                 item.wishlist.userId,
                 'ITEM_UPDATED',
                 { itemName: item.name, wishlistId: item.wishlistId },

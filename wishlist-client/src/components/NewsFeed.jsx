@@ -20,7 +20,9 @@ export default function NewsFeed({ activities, loading, hasMore, onLoadMore }) {
 
     const renderActivity = (activity) => {
         const data = JSON.parse(activity.data);
-        const actorName = activity.actor.name;
+        const isMe = activity.actor?.id === user?.id;
+        const actorName = isMe ? 'You' : activity.actor.name;
+        const their = isMe ? 'your' : 'their';
 
         // Activity Types
         switch (activity.type) {
@@ -32,7 +34,7 @@ export default function NewsFeed({ activities, loading, hasMore, onLoadMore }) {
                         </div>
                         <div>
                             <p className="text-slate-800">
-                                <Link to={`/wishlists/${data.wishlistId}`} className="font-bold hover:text-indigo-600 hover:underline">{actorName}</Link> added <Link to={`/wishlists/${data.wishlistId}#item-${activity.relatedId}`} className="font-semibold text-indigo-600 hover:underline">{data.itemName}</Link> to their wishlist.
+                                <Link to={`/wishlists/${data.wishlistId}`} className="font-bold hover:text-indigo-600 hover:underline">{actorName}</Link> added <Link to={`/wishlists/${data.wishlistId}#item-${activity.relatedId}`} className="font-semibold text-indigo-600 hover:underline">{data.itemName}</Link> to {their} wishlist.
                             </p>
                             <span className="text-xs text-slate-400 flex items-center gap-1 mt-1">
                                 <Clock size={12} /> {formatTime(activity.createdAt)}
@@ -48,7 +50,7 @@ export default function NewsFeed({ activities, loading, hasMore, onLoadMore }) {
                         </div>
                         <div>
                             <p className="text-slate-800">
-                                <span className="font-bold">Someone</span> purchased <Link to={`/wishlists/${data.wishlistId}#item-${activity.relatedId}`} className="font-semibold text-green-600 hover:underline">{data.itemName}</Link> for <Link to={`/wishlists/${data.wishlistId}`} className="font-bold hover:text-indigo-600 hover:underline">{data.recipientName}</Link>.
+                                <span className="font-bold">{isMe ? 'You' : 'Someone'}</span> purchased <Link to={`/wishlists/${data.wishlistId}#item-${activity.relatedId}`} className="font-semibold text-green-600 hover:underline">{data.itemName}</Link> for <Link to={`/wishlists/${data.wishlistId}`} className="font-bold hover:text-indigo-600 hover:underline">{data.recipientName}</Link>.
                             </p>
                             <span className="text-xs text-slate-400 flex items-center gap-1 mt-1">
                                 <Clock size={12} /> {formatTime(activity.createdAt)}
@@ -64,7 +66,7 @@ export default function NewsFeed({ activities, loading, hasMore, onLoadMore }) {
                         </div>
                         <div>
                             <p className="text-slate-800">
-                                <Link to={`/wishlists/${data.wishlistId}`} className="font-bold hover:text-indigo-600 hover:underline">{actorName}</Link> updated <Link to={`/wishlists/${data.wishlistId}#item-${activity.relatedId}`} className="font-semibold text-orange-600 hover:underline">{data.itemName}</Link> on their wishlist.
+                                <Link to={`/wishlists/${data.wishlistId}`} className="font-bold hover:text-indigo-600 hover:underline">{actorName}</Link> updated <Link to={`/wishlists/${data.wishlistId}#item-${activity.relatedId}`} className="font-semibold text-orange-600 hover:underline">{data.itemName}</Link> on {their} wishlist.
                             </p>
                             <span className="text-xs text-slate-400 flex items-center gap-1 mt-1">
                                 <Clock size={12} /> {formatTime(activity.createdAt)}

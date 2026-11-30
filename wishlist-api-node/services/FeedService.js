@@ -10,10 +10,15 @@ const FeedService = {
      * @param {number|null} relatedId - Optional ID linking to the specific entity (e.g., Item ID).
      */
     async broadcastToSharedGroups(actorId, type, data, relatedId = null, excludeUserIds = []) {
-        // Run async without awaiting to avoid blocking the request
-        this._processBroadcast(actorId, type, data, relatedId, excludeUserIds).catch(err => {
+        // Callers await this so the write finishes before the response is sent:
+        // Cloud Run throttles CPU once a request has been answered, so work left
+        // running in the background can stall or never complete. A feed failure
+        // is logged but never fails the action that triggered it.
+        try {
+            await this._processBroadcast(actorId, type, data, relatedId, excludeUserIds);
+        } catch (err) {
             console.error('Feed broadcast failed:', err);
-        });
+        }
     },
 
     async _processBroadcast(actorId, type, data, relatedId, excludeUserIds) {
@@ -22,13 +27,10 @@ const FeedService = {
             where: { userId: actorId },
             select: { groupId: true }
         });
-
-        if (memberships.length === 0) return;
-
         const groupIds = memberships.map(m => m.groupId);
 
-        // 2. Find all unique users in these groups (excluding actor and excluded users)
-        const recipients = await prisma.groupMembership.findMany({
+        // 2. Everyone who shares a group with the actor, minus excluded users
+        const groupMates = groupIds.length === 0 ? [] : await prisma.groupMembership.findMany({
             where: {
                 groupId: { in: groupIds },
                 userId: { notIn: [actorId, ...excludeUserIds] }
@@ -37,11 +39,14 @@ const FeedService = {
             select: { userId: true }
         });
 
-        if (recipients.length === 0) return;
+        // The actor also sees their own activity ("You added ..."), unless excluded.
+        const recipientIds = groupMates.map(r => r.userId);
+        if (!excludeUserIds.includes(actorId)) recipientIds.push(actorId);
+        if (recipientIds.length === 0) return;
 
         // 3. Bulk insert FeedItems
-        const feedItems = recipients.map(r => ({
-            userId: r.userId,
+        const feedItems = recipientIds.map(userId => ({
+            userId,
             actorId: actorId,
             type,
             data: JSON.stringify(data),
