@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useParams, Link, useLocation } from 'react-router-dom';
 import axios from '../api/axios';
 import LoadingButton from '../components/LoadingButton';
+import { useToast } from '../context/ToastContext';
 import { useAuth } from '../context/AuthContext';
 import { addAffiliateTag } from '../utils/affiliate';
 
@@ -16,6 +17,7 @@ export default function WishlistDetail() {
     const location = useLocation();
     const [wishlist, setWishlist] = useState(location.state?.initialData || null);
     const { user, loading: authLoading } = useAuth(); // Assume useAuth provides 'loading'
+    const toast = useToast();
 
     const [newItem, setNewItem] = useState({ name: '', price: '', url: '', note: '' });
 
@@ -100,23 +102,42 @@ export default function WishlistDetail() {
                 purchased: !currentStatus,
                 purchasedBy: user?.id
             });
+            const name = itemName(itemId);
             await fetchWishlist();
+            toast.success(currentStatus
+                ? `Unmarked "${name}" as purchased`
+                : `Marked "${name}" as purchased. ${wishlist?.user?.name?.split(' ')[0] || 'They'} won't see this.`);
         } catch (err) {
             console.error(err);
+            toast.error("Couldn't update the item. Please try again.");
         }
     };
+
+    const highlightItem = (itemId) => {
+        // Wait a frame for the refreshed list to render, then flash the item.
+        setTimeout(() => {
+            const el = document.getElementById(`item-${itemId}`);
+            if (!el) return;
+            el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            el.classList.add('ring-4', 'ring-emerald-200', 'bg-emerald-50/60');
+            setTimeout(() => el.classList.remove('ring-4', 'ring-emerald-200', 'bg-emerald-50/60'), 2000);
+        }, 50);
+    };
+    const itemName = (itemId) => wishlist?.items?.find(i => i.id === itemId)?.name;
 
     const addItem = async (e) => {
         e.preventDefault();
         if (addingItem) return;
         setAddingItem(true);
         try {
-            await axios.post('/api/items', { ...newItem, wishlistId: id });
+            const res = await axios.post('/api/items', { ...newItem, wishlistId: id });
             setNewItem({ name: '', price: '', url: '', note: '' });
             await fetchWishlist();
+            toast.success(`Added "${res.data?.name || newItem.name}" to your wishlist`);
+            if (res.data?.id) highlightItem(res.data.id);
         } catch (err) {
             console.error(err);
-            alert('Failed to add item');
+            toast.error("Couldn't add the item. Please try again.");
         } finally {
             setAddingItem(false);
         }
@@ -125,11 +146,13 @@ export default function WishlistDetail() {
     const deleteItem = async (itemId) => {
         if (!window.confirm('Are you sure you want to delete this item?')) return;
         try {
+            const name = itemName(itemId);
             await axios.delete(`/api/items/${itemId}`);
             await fetchWishlist();
+            toast.success(name ? `Removed "${name}"` : 'Item removed');
         } catch (err) {
             console.error(err);
-            alert('Failed to delete item');
+            toast.error("Couldn't delete the item. Please try again.");
         }
     };
 
@@ -146,12 +169,15 @@ export default function WishlistDetail() {
     const saveItem = async (itemId) => {
         try {
             await axios.put(`/api/items/${itemId}`, editData);
+            const name = editData.name;
             setEditingItem(null);
             setEditData({ name: '', price: '', url: '', note: '' });
             await fetchWishlist();
+            toast.success(`Saved "${name}"`);
+            highlightItem(itemId);
         } catch (err) {
             console.error(err);
-            alert('Failed to update item');
+            toast.error("Couldn't save your changes. Please try again.");
         }
     };
 
@@ -163,9 +189,10 @@ export default function WishlistDetail() {
             });
             setIsEditingInstructions(false);
             await fetchWishlist();
+            toast.success('Instructions saved');
         } catch (err) {
             console.error(err);
-            alert('Failed to update instructions');
+            toast.error("Couldn't save the instructions. Please try again.");
         }
     };
 
@@ -259,10 +286,10 @@ export default function WishlistDetail() {
             });
             setIsQuestionModalOpen(false);
             fetchConversations();
-            alert('Question sent!');
+            toast.success('Question sent anonymously');
         } catch (err) {
             console.error(err);
-            alert('Failed to send question');
+            toast.error("Couldn't send your question. Please try again.");
         } finally {
             setIsSubmitting(false);
         }
@@ -306,7 +333,7 @@ export default function WishlistDetail() {
 
     const copyToClipboard = () => {
         navigator.clipboard.writeText(shareUrl);
-        alert('Copied to clipboard!');
+        toast.success('Link copied');
     };
 
     if (!wishlist) return (
@@ -819,6 +846,7 @@ export default function WishlistDetail() {
 
 // Sub-component for Share Modal Logic to avoid cluttering main component
 function ShareModalContent({ wishlistId, userId, existingShareToken, onInitialShareUrl }) {
+    const toast = useToast();
     // Mode: 'simple' (just view) or 'invite' (adds to groups)
     const [mode, setMode] = useState('invite'); // Default to invite
     const [myGroups, setMyGroups] = useState([]);
@@ -868,7 +896,7 @@ function ShareModalContent({ wishlistId, userId, existingShareToken, onInitialSh
             }
         } catch (err) {
             console.error(err);
-            alert("Failed to create link");
+            toast.error("Couldn't create the link. Please try again.");
         } finally {
             setLoading(false);
         }
@@ -884,7 +912,7 @@ function ShareModalContent({ wishlistId, userId, existingShareToken, onInitialSh
 
     const copyToClipboard = () => {
         navigator.clipboard.writeText(generatedUrl);
-        alert('Copied to clipboard!');
+        toast.success('Link copied');
     };
 
     return (

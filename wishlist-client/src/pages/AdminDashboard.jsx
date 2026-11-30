@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from '../api/axios';
 import { LayoutDashboard, Trash2, Edit2, User, Gift, X, Check, Snowflake, FileText, LogIn, Loader2 } from 'lucide-react';
@@ -6,6 +6,7 @@ import { ReceiversView, GiversView } from '../components/AssignmentViews';
 
 import { useAuth } from '../context/AuthContext';
 import LoadingButton from '../components/LoadingButton';
+import { useToast } from '../context/ToastContext';
 import GroupManagementModal from '../components/GroupManagementModal';
 import GroupMembersModal from '../components/GroupMembersModal';
 import ErrorBoundary from '../components/ErrorBoundary';
@@ -31,8 +32,7 @@ export default function AdminDashboard() {
     const [deleting, setDeleting] = useState(false);
     const [togglingRoleId, setTogglingRoleId] = useState(null);
     const [deleteError, setDeleteError] = useState('');
-    const [toast, setToast] = useState(null);
-    const toastTimer = useRef(null);
+    const toast = useToast();
     const [secretSantaAssignments, setSecretSantaAssignments] = useState([]);
     const [selectedUsers, setSelectedUsers] = useState([]);
     const [creatingAssignments, setCreatingAssignments] = useState(false);
@@ -95,11 +95,6 @@ export default function AdminDashboard() {
     // ... (Keep existing helper functions like delete, save, etc. - I will simplify for brevity in this replace, assuming standard impl or re-copy if needed. 
     // actually, I'll copy the critical ones back in. Since I am replacing the whole file content effectively, I need to be careful.)
 
-    const showToast = (message) => {
-        setToast(message);
-        clearTimeout(toastTimer.current);
-        toastTimer.current = setTimeout(() => setToast(null), 3500);
-    };
     const confirmDeleteWishlist = (list) => {
         setDeleteError('');
         setDeleteConfirmation({
@@ -136,7 +131,7 @@ export default function AdminDashboard() {
                 setWishlists(prev => prev.filter(w => w.userId !== id));
             }
             setDeleteConfirmation(null);
-            showToast(`Deleted ${name}`);
+            toast.success(`Deleted ${name}`);
             fetchData(); // refresh counts elsewhere (groups etc.) in the background
         } catch (err) {
             setDeleteError(err.response?.data?.error || 'Delete failed. Please try again.');
@@ -229,12 +224,7 @@ export default function AdminDashboard() {
                     </div>
                 </div>
             )}
-            {toast && (
-                <div role="status" className="fixed bottom-6 right-6 z-[60] flex items-center gap-2 rounded-xl bg-emerald-600 text-white px-4 py-3 shadow-lg">
-                    <Check size={18} />
-                    <span className="font-medium">{toast}</span>
-                </div>
-            )}
+
             {loginAsTarget && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
                     <div className="bg-white p-6 rounded-xl shadow-xl max-w-sm w-full">

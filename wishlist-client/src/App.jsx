@@ -28,6 +28,7 @@ const AdminRoute = ({ children }) => {
 };
 
 import { NotificationProvider } from './context/NotificationContext';
+import { ToastProvider } from './context/ToastContext';
 
 const Landing = lazy(() => import('./pages/Landing'));
 
@@ -40,6 +41,7 @@ const HomeRoute = () => {
 function App() {
   return (
     <AuthProvider>
+      <ToastProvider>
       <NotificationProvider>
         <Router>
           <div className="min-h-screen bg-gray-50">
@@ -81,6 +83,7 @@ function App() {
           </div>
         </Router>
       </NotificationProvider>
+      </ToastProvider>
     </AuthProvider>
   );
 }
