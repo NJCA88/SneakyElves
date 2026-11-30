@@ -5,6 +5,7 @@ import LoadingButton from '../components/LoadingButton';
 import { useAuth } from '../context/AuthContext';
 import { Plus, Gift, ArrowRight, Snowflake, Activity } from 'lucide-react';
 import NewsFeed from '../components/NewsFeed';
+import { readDashboardCache, writeDashboardCache } from '../utils/dashboardCache';
 
 export default function Dashboard() {
     const [wishlists, setWishlists] = useState([]);
@@ -44,25 +45,37 @@ export default function Dashboard() {
         }
     }, [wishlists, user?.id]);
 
+    const applyDashboard = (data) => {
+        setWishlists(data.wishlists || []);
+        setMemberships(data.memberships || []);
+        setSecretSantaAssignment(data.secretSantaAssignment);
+        setSecretSantaParticipants(data.secretSantaParticipants || []);
+    };
+
     const fetchDashboardData = async () => {
-        setLoading(true);
+        // Show what this user saw last time right away, then refresh quietly.
+        const cached = readDashboardCache(user.id);
+        if (cached?.dashboard) {
+            applyDashboard(cached.dashboard);
+            setLoading(false);
+        } else {
+            setLoading(true);
+        }
+        if (cached?.feed) {
+            setActivities(cached.feed);
+            setHasMore(cached.feed.length >= LIMIT);
+            setFeedLoading(false);
+        }
+
         // Start parallel requests
         const dashboardPromise = axios.get(`/api/dashboard/${user.id}`);
         // Trigger feed fetch concurrently
-        const feedPromise = fetchFeed(0);
+        fetchFeed(0, { quiet: !!cached?.feed });
 
         try {
             const res = await dashboardPromise;
-
-            // 1. Wishlists
-            setWishlists(res.data.wishlists || []);
-
-            // 2. Memberships
-            setMemberships(res.data.memberships || []);
-
-            // 3. Secret Santa
-            setSecretSantaAssignment(res.data.secretSantaAssignment);
-            setSecretSantaParticipants(res.data.secretSantaParticipants || []);
+            applyDashboard(res.data);
+            writeDashboardCache(user.id, { dashboard: res.data });
 
         } catch (err) {
             // The saved login points at an account that no longer exists
@@ -78,14 +91,16 @@ export default function Dashboard() {
         }
     };
 
-    const fetchFeed = async (offset) => {
-        if (offset === 0) setFeedLoading(true);
+    const fetchFeed = async (offset, { quiet = false } = {}) => {
+        if (offset === 0 && !quiet) setFeedLoading(true);
         try {
             const res = await axios.get(`/api/feed?userId=${user.id}&limit=${LIMIT}&offset=${offset}`);
-            if (res.data.length < LIMIT) setHasMore(false);
+            if (offset === 0) setHasMore(res.data.length >= LIMIT);
+            else if (res.data.length < LIMIT) setHasMore(false);
 
             if (offset === 0) {
                 setActivities(res.data);
+                writeDashboardCache(user.id, { feed: res.data });
             } else {
                 setActivities(prev => [...prev, ...res.data]);
             }

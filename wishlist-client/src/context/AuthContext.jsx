@@ -1,4 +1,5 @@
 import { createContext, useState, useContext } from 'react';
+import { clearDashboardCaches } from '../utils/dashboardCache';
 
 const AuthContext = createContext(null);
 
@@ -30,6 +31,7 @@ export const AuthProvider = ({ children }) => {
     };
 
     const logout = () => {
+        clearDashboardCaches();
         setUser(null);
         setImpersonator(null);
         localStorage.removeItem('user');

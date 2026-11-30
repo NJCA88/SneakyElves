@@ -624,140 +624,67 @@ app.post('/api/wishlists/:id/share', async (req, res) => {
 
 // Dashboard Summary Route
 app.get('/api/dashboard/:userId', async (req, res) => {
-    const { userId } = req.params;
-    const uid = parseInt(userId);
+    const uid = parseInt(req.params.userId);
+    if (Number.isNaN(uid)) return res.status(400).json({ error: 'Invalid user id' });
+
+    // Only the fields the dashboard shows. (Never send other users' password hashes.)
+    const ownerFields = { select: { id: true, name: true, email: true, profilePictureUrl: true } };
+    const wishlistShape = { include: { user: ownerFields, _count: { select: { items: true } } } };
 
     try {
         const reqStart = Date.now();
-        // 0. Fetch User & Memberships first to build filters
-        const userStart = Date.now();
-        const user = await prisma.user.findUnique({
-            where: { id: uid },
-            select: {
-                isAdmin: true,
-                memberships: {
-                    include: { group: true }
-                }
-            }
-        });
-        logDuration('Fetch User & Memberships', userStart);
-
-        if (!user) {
-            return res.status(404).json({ error: 'User not found' });
-        }
-
-        // Build Wishlist Filter
-        let wishlistWhere = {};
-        if (!user.isAdmin) {
-            const groupIds = user.memberships.map(m => m.groupId);
-            if (groupIds.length > 0) {
-                wishlistWhere = {
-                    user: {
-                        memberships: {
-                            some: { groupId: { in: groupIds } }
-                        }
-                    }
-                };
-            } else {
-                // If user is not admin and has no groups, they can only see their own wishlist
-                wishlistWhere = { userId: uid };
-            }
-        }
-
-        const queriesStart = Date.now();
-        const [wishlists, secretSantaAssignment, secretSantaParticipants] = await Promise.all([
-            // 1. Wishlists (Filtered)
-            prisma.wishlist.findMany({
-                where: wishlistWhere,
-                include: {
-                    user: true,
-                    _count: {
-                        select: { items: true }
-                    }
-                }
+        // Everything runs in ONE round of parallel queries. Each database round
+        // trip costs real time (tens of ms, more from a laptop), and this
+        // endpoint used to make ~4 of them one after another.
+        const [user, sharedWishlists, santa, myElfAssignments, secretSantaParticipants] = await Promise.all([
+            prisma.user.findUnique({
+                where: { id: uid },
+                select: { isAdmin: true, memberships: { include: { group: true } } }
             }),
-
-            // 2. Memberships (Already fetched, but we can just use the user object)
-            // (Skipping fetch, will use `user.memberships`)
-
-            // 3. Secret Santa Assignment
+            // Your own list, plus lists of anyone who shares a group with you.
+            prisma.wishlist.findMany({
+                where: {
+                    OR: [
+                        { userId: uid },
+                        { user: { memberships: { some: { group: { memberships: { some: { userId: uid } } } } } } }
+                    ]
+                },
+                ...wishlistShape
+            }),
+            // Who you're Secret Santa for
             prisma.secretSanta.findFirst({
                 where: { giverId: uid, role: 'santa' },
                 include: {
                     giver: { select: { id: true, name: true, email: true } },
                     receiver: { select: { id: true, name: true, email: true } }
                 }
-            }).then(async (assignment) => {
-                // assignment.receiver is the person I am gifting.
-                // We need to shape it like the frontend expects: { santa: { receiver: ... } } ??
-                // Previous frontend: 
-                // secretSantaAssignment.santa.receiver.name
-
-                // Let's look at the "assignmentRes" from the old code: /api/secret-santa/my-assignment
-                // Logic wasn't visible in snippets, but based on usage: 
-                // secretSantaAssignment.santa.receiver.name
-
-                // If I return structure: { santa: assignment, elves: ... }
-                // And 'assignment' has a 'receiver' relation.
-                // Then result.santa.receiver.name WORKS.
-
-                // Now Elves:
-                // people gifting TO me with role 'elf' ?
-                // where: { receiverId: uid } ?? No, elf logic is finding who is YOUR elf.
-                // If I am the receiver?
-                // Actually, let's look at the old endpoint logic to be safe? 
-                // Using view_code_item on /api/secret-santa/my-assignment would be safest, but let's try to infer from schema.
-
-                // Assuming elves = people assigned to gift ME, with role 'elf'.
-                const elves = await prisma.secretSanta.findMany({
-                    where: { receiverId: uid, role: 'elf' },
-                    include: {
-                        giver: { select: { id: true, name: true, email: true } }, // The elf
-                        receiver: { select: { id: true, name: true, email: true } } // Me
-                    }
-                });
-
-                // Frontend: secretSantaAssignment.elves.map(elf => elf.receiver.name)
-                // Wait. ELF assignment usually means "You are an elf for X".
-                // So giverId = Me, role = 'elf'.
-
-                // Let's assume the user wants to see who THEY are elves for.
-                const myElfAssignments = await prisma.secretSanta.findMany({
-                    where: { giverId: uid, role: 'elf' },
-                    include: {
-                        receiver: { select: { id: true, name: true, email: true } }
-                    }
-                });
-
-                return { santa: assignment, elves: myElfAssignments };
             }),
-
-            // 4. Participants
-            // Schema has no 'SecretSantaParticipation'. User has 'secretSantaGiving' etc.
-            // Participation usually implies everyone involved in the current year?
-            // Let's just return all users who have an active Secret Santa role this year?
-            // Or maybe there is no separate table and it just means "Users in group"?
-            // Let's return all users for now to be safe, or check schema again.
-            // Schema has `SecretSanta` table.
-            // Participants = `prisma.user.findMany({ where: { secretSantaGiving: { some: { year: currentYear } } } })`
-            // Let's guess simple: All users.
-            prisma.user.findMany({
-                select: { id: true, name: true }
-            })
+            // Who you're an elf for
+            prisma.secretSanta.findMany({
+                where: { giverId: uid, role: 'elf' },
+                include: { receiver: { select: { id: true, name: true, email: true } } }
+            }),
+            prisma.user.findMany({ select: { id: true, name: true } })
         ]);
-        logDuration('Fetch Wishlists, SS, & Items', queriesStart);
+
+        if (!user) {
+            return res.status(404).json({ error: 'User not found' });
+        }
+
+        // Admins see every wishlist (one extra query, admins only).
+        const wishlists = user.isAdmin
+            ? await prisma.wishlist.findMany(wishlistShape)
+            : sharedWishlists;
+
+        logDuration('Dashboard total', reqStart);
 
         res.json({
-            user: {
-                ...user,
-                memberships: user.memberships
-            },
+            user,
             wishlists,
-            memberships: user.memberships, // Deprecated redundant field, keep for compatibility
-            secretSantaAssignment,
+            memberships: user.memberships, // also used by the share dialog
+            secretSantaAssignment: { santa, elves: myElfAssignments },
             secretSantaParticipants
         });
-
     } catch (error) {
         console.error('Error fetching dashboard summary:', error);
         res.status(500).json({ error: 'Failed to fetch dashboard summary' });
