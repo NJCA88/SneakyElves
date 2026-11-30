@@ -42,6 +42,14 @@ export default function LoadingButton({
         }
     };
 
+    // The normal label and the loading label are both always rendered, stacked
+    // in the same grid cell with only one visible, so the button is always
+    // sized to fit the larger of the two: it never changes size (and nothing
+    // around it shifts) when it starts or stops loading.
+    // [gap:inherit] keeps the spacing the button's own classes give its
+    // contents (e.g. "gap-2" between an icon and its label).
+    const layer = 'col-start-1 row-start-1 inline-flex items-center justify-center whitespace-nowrap';
+
     return (
         <button
             type={type}
@@ -51,12 +59,15 @@ export default function LoadingButton({
             className={`${className} ${busy ? 'cursor-wait' : ''}`.trim()}
             {...rest}
         >
-            {busy ? (
-                <span className="inline-flex items-center justify-center gap-2">
-                    <Loader2 size={spinnerSize} className="animate-spin shrink-0" aria-hidden="true" />
+            <span className="inline-grid items-center justify-items-center [gap:inherit]">
+                <span className={`${layer} [gap:inherit] ${busy ? 'invisible' : ''}`} aria-hidden={busy || undefined}>
+                    {children}
+                </span>
+                <span className={`${layer} gap-2 ${busy ? '' : 'invisible'}`} aria-hidden={!busy || undefined}>
+                    <Loader2 size={spinnerSize} className={`shrink-0 ${busy ? 'animate-spin' : ''}`} aria-hidden="true" />
                     {loadingText !== undefined ? loadingText : <span className="sr-only">Working…</span>}
                 </span>
-            ) : children}
+            </span>
         </button>
     );
 }
