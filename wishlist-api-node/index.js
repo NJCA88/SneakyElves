@@ -7,6 +7,7 @@ const axios = require('axios');
 const cheerio = require('cheerio');
 const bcrypt = require('bcryptjs');
 const FeedService = require('./services/FeedService');
+const { addUserToAllUsersGroup, backfillAllUsersGroup } = require('./services/AllUsersGroup');
 const { OAuth2Client } = require('google-auth-library');
 
 const prisma = new PrismaClient();
@@ -20,6 +21,17 @@ function generateInviteCode() {
         result += characters.charAt(Math.floor(Math.random() * characters.length));
     }
     return result;
+}
+
+// Ensures the user is in "All users group"; if that added a membership,
+// reloads the user so the response includes it.
+async function withAllUsersGroup(user) {
+    const added = await addUserToAllUsersGroup(prisma, user.id);
+    if (!added) return user;
+    return prisma.user.findUnique({
+        where: { id: user.id },
+        include: { memberships: { include: { group: true } } }
+    });
 }
 
 const logDuration = (label, startTime) => {
@@ -206,6 +218,8 @@ app.post('/api/auth/google', async (req, res) => {
             }
         }
 
+        user = await withAllUsersGroup(user);
+
         const { password: _, ...userWithoutPassword } = user;
         // console.log('Google Auth successful for:', email);
         res.json({ user: userWithoutPassword });
@@ -311,9 +325,11 @@ app.post('/api/login', async (req, res) => {
             return res.status(401).json({ error: 'Invalid credentials' });
         }
 
+        const loggedIn = await withAllUsersGroup(user);
+
         // In a real app, we would return a JWT here.
         // For this simple version, we just return the user info.
-        const { password: _, ...userWithoutPassword } = user;
+        const { password: _, ...userWithoutPassword } = loggedIn;
         console.log('Login successful');
         res.json({ user: userWithoutPassword });
     } catch (error) {
@@ -408,6 +424,8 @@ app.post('/api/signup', async (req, res) => {
                 userId: user.id
             }
         });
+
+        await addUserToAllUsersGroup(prisma, user.id);
 
         // Fetch full user with memberships to ensure frontend state is correct (for AdminRoute)
         const fullUser = await prisma.user.findUnique({
@@ -2076,4 +2094,7 @@ app.delete('/api/secret-santa/reset', async (req, res) => {
 
 app.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on http://0.0.0.0:${PORT}`);
+    // Make sure every existing user is in "All users group". Runs after the
+    // server is already accepting requests, so it doesn't slow startup.
+    backfillAllUsersGroup(prisma);
 });
