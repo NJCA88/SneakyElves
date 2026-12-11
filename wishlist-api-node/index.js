@@ -84,6 +84,7 @@ app.post('/api/auth/google', async (req, res) => {
         const { sub: googleId, email, name, picture } = payload;
 
         // 1. Check if user exists by googleId
+        let isNewUser = false;
         let user = await prisma.user.findUnique({
             where: { googleId },
             include: {
@@ -122,6 +123,7 @@ app.post('/api/auth/google', async (req, res) => {
             } else {
                 // 3. Create new user
                 console.log(`Creating new user from Google: ${email}`);
+                isNewUser = true;
 
                 // Handle Group Logic (same as Signup)
                 let groupsToJoin = [];
@@ -222,7 +224,8 @@ app.post('/api/auth/google', async (req, res) => {
 
         const { password: _, ...userWithoutPassword } = user;
         // console.log('Google Auth successful for:', email);
-        res.json({ user: userWithoutPassword });
+        // isNewUser: the client shows the "pick your groups" step after sign-up.
+        res.json({ user: userWithoutPassword, isNewUser });
 
     } catch (error) {
         console.error('Google Auth Error:', error);
@@ -440,7 +443,7 @@ app.post('/api/signup', async (req, res) => {
         });
 
         const { password: _, ...userWithoutPassword } = fullUser;
-        res.json({ user: userWithoutPassword });
+        res.json({ user: userWithoutPassword, isNewUser: true });
     } catch (error) {
         console.error('Signup error:', error);
         res.status(400).json({ error: 'User already exists or invalid data' });
@@ -1479,6 +1482,53 @@ app.get('/api/admin/groups/:groupId', async (req, res) => {
     } catch (error) {
         console.error('Error fetching group:', error);
         res.status(500).json({ error: 'Failed to fetch group' });
+    }
+});
+
+// Every group, for the "pick your groups" step after sign-up.
+app.get('/api/groups/directory', async (req, res) => {
+    try {
+        const groups = await prisma.group.findMany({
+            select: { id: true, name: true, _count: { select: { memberships: true } } },
+            orderBy: { name: 'asc' }
+        });
+        res.json(groups.map(g => ({ id: g.id, name: g.name, memberCount: g._count.memberships })));
+    } catch (error) {
+        console.error('Error listing groups:', error);
+        res.status(500).json({ error: 'Failed to list groups' });
+    }
+});
+
+// Join the chosen groups (as a regular member). Already-joined groups are
+// skipped. Returns the updated user so the client can refresh its session.
+app.post('/api/users/:id/groups', async (req, res) => {
+    const userId = parseInt(req.params.id);
+    const groupIds = Array.isArray(req.body.groupIds)
+        ? [...new Set(req.body.groupIds.map(Number).filter(Number.isInteger))]
+        : [];
+    if (Number.isNaN(userId)) return res.status(400).json({ error: 'Invalid user id' });
+
+    try {
+        const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true } });
+        if (!user) return res.status(404).json({ error: 'User not found' });
+
+        if (groupIds.length > 0) {
+            const existing = await prisma.group.findMany({ where: { id: { in: groupIds } }, select: { id: true } });
+            await prisma.groupMembership.createMany({
+                data: existing.map(g => ({ userId, groupId: g.id, role: 'MEMBER' })),
+                skipDuplicates: true
+            });
+        }
+
+        const updated = await prisma.user.findUnique({
+            where: { id: userId },
+            include: { memberships: { include: { group: true } } }
+        });
+        const { password: _, ...userWithoutPassword } = updated;
+        res.json({ user: userWithoutPassword });
+    } catch (error) {
+        console.error('Error joining groups:', error);
+        res.status(500).json({ error: 'Failed to join groups' });
     }
 });
 

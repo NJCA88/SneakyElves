@@ -6,6 +6,7 @@ import LoadingSpinner from './components/LoadingSpinner';
 
 // Lazy load pages
 const AuthPage = lazy(() => import('./pages/AuthPage'));
+const ChooseGroups = lazy(() => import('./pages/ChooseGroups'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Invite = lazy(() => import('./pages/Invite'));
 const WishlistDetail = lazy(() => import('./pages/WishlistDetail'));
@@ -56,6 +57,11 @@ function App() {
 
                   {/* Root Route logic handled by HomeRoute */}
                   <Route path="/" element={<HomeRoute />} />
+                  <Route path="/welcome/groups" element={
+                    <ProtectedRoute>
+                      <ChooseGroups />
+                    </ProtectedRoute>
+                  } />
                   <Route path="/invite" element={
                     <ProtectedRoute>
                       <Invite />

@@ -39,9 +39,9 @@ export default function AuthPage({ initialMode = 'login' }) {
             .catch(() => {});
     }, [searchParams]);
 
-    const finish = (user) => {
+    const finish = (user, isNewUser) => {
         login(user);
-        navigate('/');
+        navigate(isNewUser ? '/welcome/groups' : '/');
     };
 
     const handleGoogle = async (credentialResponse) => {
@@ -53,7 +53,7 @@ export default function AuthPage({ initialMode = 'login' }) {
                 inviteCode: inviteCode || undefined,
                 inviteToken: inviteToken || undefined,
             });
-            finish(res.data.user);
+            finish(res.data.user, res.data.isNewUser);
         } catch (err) {
             console.error('Google sign-in error:', err);
             setError("Google sign-in didn't work. Please try again, or use email below.");
@@ -78,7 +78,7 @@ export default function AuthPage({ initialMode = 'login' }) {
                     inviteCode: inviteCode || undefined,
                     inviteToken: inviteToken || undefined,
                 });
-            finish(res.data.user);
+            finish(res.data.user, res.data.isNewUser);
         } catch {
             setError(mode === 'login'
                 ? 'Incorrect email or password.'
