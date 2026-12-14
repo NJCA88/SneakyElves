@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { useParams, Link, useLocation } from 'react-router-dom';
+import { useParams, Link, useLocation, useNavigate } from 'react-router-dom';
 import axios from '../api/axios';
 import LoadingButton from '../components/LoadingButton';
 import { useToast } from '../context/ToastContext';
@@ -15,6 +15,7 @@ import ConversationModal from '../components/ConversationModal';
 export default function WishlistDetail() {
     const { id } = useParams();
     const location = useLocation();
+    const navigate = useNavigate();
     const [wishlist, setWishlist] = useState(location.state?.initialData || null);
     const { user, loading: authLoading } = useAuth(); // Assume useAuth provides 'loading'
     const toast = useToast();
@@ -239,25 +240,25 @@ export default function WishlistDetail() {
         }
     };
 
-    // Handle deep link to conversation
+    // Handle deep link to conversation (e.g. from a notification):
+    // /wishlists/:id?conversationId=123 opens that thread so you can reply.
     useEffect(() => {
         const params = new URLSearchParams(location.search);
-        const conversationId = params.get('conversationId');
-        if (conversationId && conversations.length > 0) {
-            const conv = conversations.find(c => c.id === parseInt(conversationId));
-            if (conv) {
-                openConversation(conv);
-                // Clean up URL without reload
-                window.history.replaceState({}, '', location.pathname);
-            }
-        } else if (conversationId && !activeConversation) {
-            // Need to fetch individual conversation if not in list (unlikely based on API logic but good safety)
-            axios.get(`/api/conversations/${conversationId}`)
-                .then(res => openConversation(res.data))
-                .catch(err => console.error(err));
-            window.history.replaceState({}, '', location.pathname);
-        }
-    }, [location.search, conversations, activeConversation]);
+        const conversationId = parseInt(params.get('conversationId'), 10);
+        if (!conversationId || !user) return;
+
+        openConversation(conversationId);
+
+        // Drop the param through the router (not window.history) so the
+        // effect doesn't fire again and re-open the thread after a reply.
+        params.delete('conversationId');
+        const rest = params.toString();
+        navigate(
+            { pathname: location.pathname, search: rest ? `?${rest}` : '' },
+            { replace: true, state: location.state }
+        );
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [location.search, user]);
 
     const openConversation = async (summaryOrId) => {
         try {
@@ -317,6 +318,7 @@ export default function WishlistDetail() {
             fetchConversations(); // Update list
         } catch (err) {
             console.error(err);
+            toast.error("Couldn't send your reply. Please try again.");
         } finally {
             setIsSendingReply(false);
         }

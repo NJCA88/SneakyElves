@@ -141,6 +141,15 @@ function NotificationBell() {
     const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
     const [isOpen, setIsOpen] = useState(false);
     const dropdownRef = useRef(null);
+    const navigate = useNavigate();
+
+    const handleNotificationClick = (notification) => {
+        if (!notification.read) markAsRead(notification.id);
+        if (notification.link) {
+            setIsOpen(false);
+            navigate(notification.link);
+        }
+    };
 
     useEffect(() => {
         function handleClickOutside(event) {
@@ -186,7 +195,16 @@ function NotificationBell() {
                                 {notifications.map(notification => (
                                     <div
                                         key={notification.id}
-                                        className={`px-4 py-3 hover:bg-slate-50 transition-colors ${!notification.read ? 'bg-indigo-50/30' : ''}`}
+                                        role={notification.link ? 'link' : undefined}
+                                        tabIndex={notification.link ? 0 : undefined}
+                                        onClick={() => handleNotificationClick(notification)}
+                                        onKeyDown={(e) => {
+                                            if (notification.link && (e.key === 'Enter' || e.key === ' ')) {
+                                                e.preventDefault();
+                                                handleNotificationClick(notification);
+                                            }
+                                        }}
+                                        className={`px-4 py-3 hover:bg-slate-50 transition-colors ${notification.link ? 'cursor-pointer' : ''} ${!notification.read ? 'bg-indigo-50/30' : ''}`}
                                     >
                                         <div className="flex gap-3">
                                             <div className="flex-1 min-w-0">
@@ -200,7 +218,7 @@ function NotificationBell() {
                                             {!notification.read && (
                                                 <LoadingButton
                                                     aria-label="Mark as read"
-                                                    onClick={() => markAsRead(notification.id)}
+                                                    onClick={(e) => { e.stopPropagation(); return markAsRead(notification.id); }}
                                                     className="text-slate-400 hover:text-indigo-600 self-start"
                                                 >
                                                     <Check size={16} />
