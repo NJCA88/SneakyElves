@@ -28,6 +28,10 @@ model User {
   // Messaging
   conversationsStarted Conversation[] @relation("ConversationAuthor")
   messagesSent         Message[]      @relation("MessageAuthor")
+
+  // Virtual gifts
+  virtualGiftsSent     VirtualGift[]  @relation("VirtualGiftSender")
+  virtualGiftsReceived VirtualGift[]  @relation("VirtualGiftRecipient")
 }
 
 model FeedItem {
@@ -164,4 +168,26 @@ model Message {
 
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   author         User         @relation("MessageAuthor", fields: [authorId], references: [id])
+}
+
+// A picture "present" one user wraps for another. Separate from wishlist
+// items and their purchased/claimed status.
+model VirtualGift {
+  id          Int       @id @default(autoincrement())
+  senderId    Int
+  recipientId Int
+  title       String
+  message     String?
+  imageData   String?   // Picture as a compressed data: URL (resized in the browser)
+  unlockAt    DateTime  // Recipient can open it on or after this moment
+  anonymous   Boolean   @default(false)
+  openedAt    DateTime? // Set when the recipient opens it; editing/deleting is locked after this
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  sender      User      @relation("VirtualGiftSender", fields: [senderId], references: [id])
+  recipient   User      @relation("VirtualGiftRecipient", fields: [recipientId], references: [id])
+
+  @@index([recipientId])
+  @@index([senderId, recipientId])
 }

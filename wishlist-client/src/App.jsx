@@ -13,6 +13,7 @@ const WishlistDetail = lazy(() => import('./pages/WishlistDetail'));
 const About = lazy(() => import('./pages/About'));
 const AdminDashboard = lazy(() => import('./pages/AdminDashboard'));
 const Settings = lazy(() => import('./pages/Settings'));
+const Gifts = lazy(() => import('./pages/Gifts'));
 
 const ProtectedRoute = ({ children }) => {
   const { user, loading } = useAuth();
@@ -73,6 +74,11 @@ function App() {
                     </ProtectedRoute>
                   } />
                   <Route path="/wishlists/:id" element={<WishlistDetail />} />
+                  <Route path="/gifts" element={
+                    <ProtectedRoute>
+                      <Gifts />
+                    </ProtectedRoute>
+                  } />
                   <Route path="/settings" element={
                     <ProtectedRoute>
                       <Settings />

@@ -72,3 +72,38 @@
         transform: translateY(0);
     }
 }
+
+/* Virtual Gifts: presents that are ready to open wiggle when hovered. */
+@keyframes gift-wiggle {
+    0%, 100% { transform: rotate(0deg) scale(1.04); }
+    20% { transform: rotate(-5deg) scale(1.06); }
+    40% { transform: rotate(4deg) scale(1.06); }
+    60% { transform: rotate(-3deg) scale(1.05); }
+    80% { transform: rotate(2deg) scale(1.05); }
+}
+
+@keyframes gift-glow {
+    0%, 100% { filter: drop-shadow(0 6px 10px rgba(22, 163, 74, 0.25)); }
+    50% { filter: drop-shadow(0 8px 18px rgba(250, 204, 21, 0.55)); }
+}
+
+.gift-inner {
+    transition: transform 0.2s ease;
+}
+
+.gift-ready .gift-inner {
+    animation: gift-glow 2.4s ease-in-out infinite;
+}
+
+.group:hover .gift-ready .gift-inner,
+.gift-ready:hover .gift-inner {
+    animation: gift-wiggle 0.7s ease-in-out infinite, gift-glow 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .gift-ready .gift-inner,
+    .group:hover .gift-ready .gift-inner,
+    .gift-ready:hover .gift-inner {
+        animation: none;
+    }
+}

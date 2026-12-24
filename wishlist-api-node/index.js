@@ -9,6 +9,7 @@ const bcrypt = require('bcryptjs');
 const FeedService = require('./services/FeedService');
 const { addUserToAllUsersGroup, backfillAllUsersGroup } = require('./services/AllUsersGroup');
 const { OAuth2Client } = require('google-auth-library');
+const { registerVirtualGiftRoutes, syncGiftNotification } = require('./services/VirtualGifts');
 
 const prisma = new PrismaClient();
 const app = express();
@@ -40,7 +41,8 @@ const logDuration = (label, startTime) => {
 };
 
 app.use(cors());
-app.use(express.json());
+// Larger limit so virtual gift pictures (resized in the browser) fit.
+app.use(express.json({ limit: '5mb' }));
 
 // Basic Route
 app.get('/api/', (req, res) => {
@@ -1046,6 +1048,7 @@ app.delete('/api/users/:id', async (req, res) => {
         return res.status(400).json({ error: 'Invalid user id' });
     }
 
+    let affectedGiftRecipients = [];
     try {
         // Remove everything that references this user, then the user, in one
         // transaction: either the whole delete succeeds or nothing changes.
@@ -1091,8 +1094,22 @@ app.delete('/api/users/:id', async (req, res) => {
             await tx.feedItem.deleteMany({ where: { OR: [{ userId }, { actorId: userId }] } });
             await tx.secretSanta.deleteMany({ where: { OR: [{ giverId: userId }, { receiverId: userId }] } });
 
+            // Virtual gifts sent or received by this user.
+            const giftRecipients = (await tx.virtualGift.findMany({
+                where: { senderId: userId, openedAt: null },
+                select: { recipientId: true },
+                distinct: ['recipientId']
+            })).map(g => g.recipientId);
+            await tx.virtualGift.deleteMany({ where: { OR: [{ senderId: userId }, { recipientId: userId }] } });
+            affectedGiftRecipients = giftRecipients;
+
             await tx.user.delete({ where: { id: userId } });
         }, { timeout: 15000 });
+
+        // Their unopened gifts are gone, so fix the recipients' gift counts.
+        for (const recipientId of affectedGiftRecipients) {
+            await syncGiftNotification(prisma, recipientId).catch(err => console.error('Gift notification sync failed', err));
+        }
 
         res.json({ message: 'User deleted successfully' });
     } catch (error) {
@@ -2126,6 +2143,9 @@ app.patch('/api/notifications/read-all', async (req, res) => {
         res.status(500).json({ error: 'Failed' });
     }
 });
+
+// Virtual Gifts
+registerVirtualGiftRoutes(app, prisma);
 
 // Admin: Reset assignments
 app.delete('/api/secret-santa/reset', async (req, res) => {

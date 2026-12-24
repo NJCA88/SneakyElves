@@ -31,12 +31,24 @@ export default function Navbar() {
                         <Link to="/about" className={`hidden md:block font-medium transition-colors ${isActive('/about') ? 'text-indigo-600' : 'text-slate-600 hover:text-slate-900'}`}>
                             About
                         </Link>
+                        {user && (
+                            <Link to="/gifts" className={`hidden md:flex items-center gap-1.5 font-medium transition-colors ${isActive('/gifts') ? 'text-red-600' : 'text-slate-600 hover:text-slate-900'}`}>
+                                <Gift size={16} /> Gifts
+                            </Link>
+                        )}
                     </div>
 
                     {/* Navigation */}
                     <div className="flex items-center gap-4">
                         {user ? (
                             <>
+                                <Link
+                                    to="/gifts"
+                                    aria-label="My Gifts"
+                                    className={`md:hidden p-2 rounded-full transition-colors ${isActive('/gifts') ? 'text-red-600 bg-red-50' : 'text-slate-500 hover:bg-slate-100'}`}
+                                >
+                                    <Gift size={20} />
+                                </Link>
                                 <NotificationBell />
                                 <UserMenu user={user} logout={logout} />
                             </>
@@ -102,6 +114,14 @@ function UserMenu({ user, logout }) {
                         </Link>
                     )}
 
+                    <Link
+                        to="/gifts"
+                        onClick={() => setIsOpen(false)}
+                        className="flex items-center gap-3 px-4 py-3 text-sm text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors"
+                    >
+                        <Gift size={18} />
+                        My Gifts
+                    </Link>
                     <Link
                         to="/invite"
                         onClick={() => setIsOpen(false)}

@@ -11,6 +11,7 @@ import { ArrowLeft, Check, Plus, ShoppingBag, ExternalLink, Trash2, Edit2, X, Gi
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import QuestionModal from '../components/QuestionModal';
 import ConversationModal from '../components/ConversationModal';
+import VirtualGiftsSender from '../components/VirtualGiftsSender';
 
 export default function WishlistDetail() {
     const { id } = useParams();
@@ -442,7 +443,15 @@ export default function WishlistDetail() {
                     </div>
                 </div>
 
-                {/* Inbox / Conversations List (Visible if conversations exist) */}
+                {/* Virtual Gifts (visitors only; separate from claiming items) */}
+                {user && !isOwner && wishlist.userId && (
+                    <VirtualGiftsSender
+                        user={user}
+                        recipient={{ id: wishlist.userId, name: wishlist.user?.name || 'them' }}
+                    />
+                )}
+
+                                {/* Inbox / Conversations List (Visible if conversations exist) */}
                 {conversations.length > 0 && (
                     <div className="bg-white border-b border-slate-100 p-4">
                         <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
