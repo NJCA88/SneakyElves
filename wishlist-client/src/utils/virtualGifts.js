@@ -132,11 +132,26 @@ export const WRAPPING_PAPERS = [
 ];
 
 // Stable "random" pick per gift, so a present keeps its paper between visits
-// but neighbours look different.
-export function paperForGift(id) {
+// but neighbours look different. Pass `avoid` (a paper index) to skip one,
+// e.g. the paper of the present right before it.
+export function paperForGift(id, avoid = -1) {
     let h = (Number(id) || 0) * 2654435761;
     h = (h ^ (h >>> 15)) >>> 0;
-    const paper = WRAPPING_PAPERS[h % WRAPPING_PAPERS.length];
+    let index = h % WRAPPING_PAPERS.length;
+    if (index === avoid) index = (index + 1 + ((h >>> 4) % (WRAPPING_PAPERS.length - 1))) % WRAPPING_PAPERS.length;
+    if (index === avoid) index = (index + 1) % WRAPPING_PAPERS.length;
     const tilt = ((h >>> 8) % 7) - 3; // -3..3 degrees
-    return { ...paper, tilt };
+    return { ...WRAPPING_PAPERS[index], index, tilt };
+}
+
+// Papers for a row of presents, never repeating the one just before.
+export function papersForGifts(ids) {
+    const out = [];
+    let prev = -1;
+    for (const id of ids) {
+        const paper = paperForGift(id, prev);
+        out.push(paper);
+        prev = paper.index;
+    }
+    return out;
 }

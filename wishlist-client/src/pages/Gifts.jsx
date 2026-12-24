@@ -8,7 +8,7 @@ import { useToast } from '../context/ToastContext';
 import LoadingButton from '../components/LoadingButton';
 import LoadingSpinner from '../components/LoadingSpinner';
 import WrappedPresent from '../components/WrappedPresent';
-import { paperForGift, unlockCountdown, formatGiftDate } from '../utils/virtualGifts';
+import { paperForGift, papersForGifts, unlockCountdown, formatGiftDate } from '../utils/virtualGifts';
 
 function celebrate() {
     const colors = ['#dc2626', '#16a34a', '#facc15', '#ffffff', '#2563eb'];
@@ -162,6 +162,8 @@ export default function Gifts() {
     if (!data) return <LoadingSpinner />;
 
     const { unopened, opened } = data;
+    const papers = papersForGifts(unopened.map(g => g.id));
+    const paperById = Object.fromEntries(unopened.map((g, i) => [g.id, papers[i]]));
     const nothingYet = unopened.length === 0 && opened.length === 0;
 
     return (
@@ -197,7 +199,7 @@ export default function Gifts() {
                     <h2 id="unopened-heading" className="sr-only">Unopened gifts</h2>
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8 sm:gap-x-6">
                         {unopened.map(gift => {
-                            const paper = paperForGift(gift.id);
+                            const paper = paperById[gift.id];
                             const ready = isUnlocked(gift);
                             return (
                                 <button
@@ -274,7 +276,7 @@ export default function Gifts() {
                 <Modal onClose={() => setPrompt(null)} label="Open this gift?">
                     <div className="p-6 pt-8 text-center">
                         <div className="w-40 mx-auto gift-ready">
-                            <div className="gift-inner"><WrappedPresent paper={paperForGift(prompt.id)} /></div>
+                            <div className="gift-inner"><WrappedPresent paper={paperById[prompt.id] || paperForGift(prompt.id)} /></div>
                         </div>
                         <h2 className="text-2xl font-extrabold text-slate-900 mt-4">This one's ready! 🎄</h2>
                         <p className="text-slate-500 mt-1">Open it now, or leave it wrapped a little longer.</p>
